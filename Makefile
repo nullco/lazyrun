@@ -36,7 +36,6 @@ check:
 	$(RACE_ENV) go test -race -count=1 -timeout=$(TEST_TIMEOUT) ./...
 
 smoke:
-	@test -n "$$LAZYRUN_SMOKE_PYTHON" || { echo 'Set LAZYRUN_SMOKE_PYTHON to an absolute venv interpreter (examples/smoke/README.md)' >&2; exit 1; }
 	$(RACE_ENV) go test -race -count=1 -timeout=3m ./internal/app -run '^TestSmoke' -v
 
 stress:
@@ -53,7 +52,7 @@ fuzz:
 audit:
 	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
 
-release-check: check installer-test smoke audit
+release-check: check installer-test audit
 
 release:
 	VERSION="$(VERSION)" bash scripts/release.sh

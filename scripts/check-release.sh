@@ -25,11 +25,14 @@ for arch in amd64 arm64; do
   test -x "$binary"
   test -f "$stage/$arch/LICENSE"
   test -f "$stage/$arch/third-party/Go-LICENSE"
+  sh -n "$stage/$arch/examples/smoke/server.sh"
+  sh -n "$stage/$arch/examples/smoke/task.sh"
   info=$(go version -m "$binary")
   grep -Fx $'\tbuild\tGOOS=linux' <<< "$info"
   grep -Fx $'\tbuild\tGOARCH='"$arch" <<< "$info"
   if [[ "$arch" == "$host_arch" ]]; then
     test "$("$binary" --version)" = "Version: $version"
     (cd "$stage/$arch/examples/flask" && "$binary" --check)
+    (cd "$stage/$arch/examples/smoke" && "$binary" --check)
   fi
 done

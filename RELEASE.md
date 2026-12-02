@@ -4,16 +4,16 @@
 
 Pushing a version tag starts `.github/workflows/release.yml` on that exact
 revision. It calls the CI workflow with `full: true` to run offline installer
-tests, formatting, vet, race tests, 30 seconds per fuzz target, Flask/Celery smoke
-tests, and the vulnerability audit. Only after every gate passes does it build
+tests, formatting, vet, race tests (including the shell lifecycle smoke tests),
+30 seconds per fuzz target, and the vulnerability audit. Only after every gate passes does it build
 Linux amd64/arm64 packages, verify them, and upload archives and SHA-256 checksums
 to a **draft GitHub Release**.
 
 Routine CI runs on pull requests and pushes to `main`, not on both a feature
-branch push and its PR. It runs the same tests, smoke checks, and audit, with five
+branch push and its PR. It runs the same tests and audit, with five
 seconds per fuzz target and no packaging. Superseded branch/PR runs are canceled;
 release-tag runs are not. Manual runs use the full gates by default.
-Go caches are isolated by job and updated per commit; Python downloads are cached.
+Go caches are isolated by job and updated per commit.
 
 Publishing is a separate, manual action. A failed gate leaves the Git tag in
 place but does not create a release. An upload failure can leave a partial draft;
@@ -88,11 +88,10 @@ Checksums detect corruption; they are not signatures or build attestations.
 
 ## Local packaging (does not publish)
 
-For local preflight, provision the smoke venv as described in
-[`examples/smoke/README.md`](examples/smoke/README.md), then run:
+For local preflight and packaging, run:
 
 ```sh
-LAZYRUN_SMOKE_PYTHON=/absolute/path/to/venv/bin/python make release-check
+make release-check
 make release VERSION=v0.1.0-rc.1
 VERSION=v0.1.0-rc.1 bash scripts/check-release.sh
 ```

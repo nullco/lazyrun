@@ -1,13 +1,11 @@
 version: 1
-name: flask-celery-smoke
+name: lifecycle-smoke
 services:
-  api:
-    command: .venv/bin/python -u smoke_app.py serve
-  worker:
-    command: .venv/bin/python -m celery -A smoke_app.celery worker --pool=prefork --concurrency=2 --loglevel=INFO --without-gossip --without-mingle --without-heartbeat
+  server:
+    command: exec /bin/sh ./server.sh
+    restart_timeout: 3s
 tasks:
-  enqueue:
-    command: .venv/bin/python -u smoke_app.py enqueue --seconds 5 --token manual
-logs:
-  tail: 200
-  maxBytes: 1048576
+  success:
+    command: exec /bin/sh ./task.sh
+  failure:
+    command: exec /bin/sh ./task.sh 7

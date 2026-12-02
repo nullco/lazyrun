@@ -1,5 +1,5 @@
 name: Set up Go with job-specific caches
-description: Keep race, smoke, audit, and package build caches from replacing each other
+description: Keep check, audit, and package build caches from replacing each other
 
 runs:
   using: composite

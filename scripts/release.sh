@@ -12,11 +12,11 @@ umask 022
 stage=$(mktemp -d "${TMPDIR:-/tmp}/lazyrun-release.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 mkdir -p dist
-# Explicit allowlist: do not copy local venvs, brokers, bytecode or secrets.
+# Explicit allowlist: do not copy local state or secrets.
 mkdir -p "$stage/examples/flask" "$stage/examples/smoke"
 cp README.md RELEASE.md LICENSE "$stage/"
 cp examples/flask/lazyrun.yml "$stage/examples/flask/"
-cp examples/smoke/{README.md,lazyrun.yml,smoke_app.py,requirements.txt} "$stage/examples/smoke/"
+cp examples/smoke/{README.md,lazyrun.yml,server.sh,task.sh} "$stage/examples/smoke/"
 chmod 0644 "$stage/README.md" "$stage/RELEASE.md" "$stage/LICENSE" "$stage/examples/"*/*
 chmod 0755 "$stage/examples" "$stage/examples/"*
 
