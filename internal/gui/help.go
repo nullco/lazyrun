@@ -39,6 +39,7 @@ func (d *dashboard) helpEntries() []helpEntry {
 			if item, ok := d.current(); ok && item.Run.ID != "" {
 				add("<home>", "Earliest retained output")
 				add("G", "Follow live output")
+				add("Drag / y", "Select log text / yank to clipboard")
 				add("/", "Search retained output")
 				add("n / N", "Next/previous match")
 			}
@@ -160,6 +161,7 @@ func (d *dashboard) moveHelp(delta int) {
 func (d *dashboard) toggleHelp() {
 	d.help = !d.help
 	if d.help {
+		d.logSelection = nil
 		d.helpSelection, d.helpTop = 0, 0
 	}
 }

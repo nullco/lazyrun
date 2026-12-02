@@ -84,6 +84,7 @@ func (d *dashboard) clearSearch() {
 	d.searchDone = false
 }
 func (d *dashboard) resetNavigation() {
+	d.logSelection, d.logViewport = nil, logViewport{}
 	d.clearSearch()
 	d.history = false
 	d.windowBusy = false
@@ -98,6 +99,7 @@ func (d *dashboard) queueWindow(anchor uint64, before, delta int) {
 	if !ok || item.Run.ID == "" || d.tab != 0 || d.small {
 		return
 	}
+	d.logSelection = nil
 	d.cancelWindow()
 	d.wrapTarget = nil
 	d.history = true
@@ -108,6 +110,7 @@ func (d *dashboard) queueWindow(anchor uint64, before, delta int) {
 	d.jobs <- logJob{client: d.client, ctx: ctx, generation: d.generation, alias: d.logAlias, runID: d.logRun, after: anchor, window: true, before: min(before, windowBytes/2), delta: delta}
 }
 func (d *dashboard) scrollLogs(delta int) {
+	d.logSelection = nil
 	d.follow = false
 	if d.windowBusy {
 		return
@@ -146,8 +149,10 @@ func (d *dashboard) goFollow() {
 	if !d.logPaneFocused() {
 		return
 	}
+	d.logSelection = nil
 	d.clearSearch()
 	if d.history {
+		d.logViewport = logViewport{}
 		d.cancelWindow()
 		d.history = false
 		d.buffer.reset(d.state.Project.Logs.Timestamps)
@@ -167,6 +172,7 @@ func (d *dashboard) consumeWindow(e event) {
 	if e.read.RunID != d.logRun {
 		return
 	}
+	d.logSelection, d.logViewport = nil, logViewport{}
 	d.buffer.reset(d.state.Project.Logs.Timestamps)
 	d.buffer.consume(*e.read, 0, true)
 	if item, ok := d.current(); ok && item.Run.Outcome != nil && e.read.Next >= item.Run.LogEnd {
@@ -249,6 +255,7 @@ func (d *dashboard) openSearch() {
 	if !d.logPaneFocused() {
 		return
 	}
+	d.logSelection = nil
 	d.searchDraft = ""
 	d.searchEditing = true
 }
@@ -428,6 +435,8 @@ func (d *dashboard) nextMatch(delta int) {
 	}
 }
 
+type textSpan struct{ start, end int }
+
 // Search overlays fixed styles without sacrificing the application colors that
 // are restored at the end of each match. Only already-sanitized text enters it.
 func highlightSearchContext(line logLine, query, before, after string) logLine {
@@ -436,8 +445,7 @@ func highlightSearchContext(line logLine, query, before, after string) logLine {
 	}
 	visible := plain(line.text)
 	text := before + visible + after
-	type span struct{ start, end int }
-	var spans []span
+	var spans []textSpan
 	for start := 0; start < len(text); {
 		i := strings.Index(text[start:], query)
 		if i < 0 {
@@ -446,10 +454,15 @@ func highlightSearchContext(line logLine, query, before, after string) logLine {
 		i += start
 		left, right := max(0, i-len(before)), min(len(visible), i+len(query)-len(before))
 		if left < right {
-			spans = append(spans, span{left, right})
+			spans = append(spans, textSpan{left, right})
 		}
 		start = i + len(query)
 	}
+	return highlightSpans(line, spans, "\x1b[1;30;43m")
+}
+
+// highlightSpans overlays style on nonoverlapping plain-text byte ranges.
+func highlightSpans(line logLine, spans []textSpan, sequence string) logLine {
 	if len(spans) == 0 {
 		return line
 	}
@@ -473,7 +486,7 @@ func highlightSearchContext(line logLine, query, before, after string) logLine {
 		want := index < len(spans) && pos >= spans[index].start && pos < spans[index].end
 		if want != active {
 			if want {
-				out.WriteString("\x1b[1;30;43m")
+				out.WriteString(sequence)
 			} else {
 				out.WriteString(current.sequence())
 			}

@@ -24,6 +24,25 @@ func (d *dashboard) mouseBindings(g *gocui.Gui) error {
 			}
 		}
 	}
+	// gocui reports the first motion with the button held as MouseRelease;
+	// subsequent movements are MouseLeft with ModMotion.
+	for _, binding := range []struct {
+		key gocui.Key
+		mod gocui.Modifier
+	}{{gocui.MouseRelease, gocui.ModNone}, {gocui.MouseLeft, gocui.ModMotion}} {
+		if err := g.SetViewClickBinding(&gocui.ViewMouseBinding{ViewName: "detail", Key: binding.key, Modifier: binding.mod, Handler: func(point gocui.ViewMouseBindingOpts) error {
+			d.extendLogSelection(point.X, point.Y)
+			return nil
+		}}); err != nil {
+			return err
+		}
+	}
+	if err := g.SetViewClickBinding(&gocui.ViewMouseBinding{ViewName: "footer", Key: gocui.MouseLeft, Handler: func(gocui.ViewMouseBindingOpts) error {
+		d.logSelection = nil
+		return nil
+	}}); err != nil {
+		return err
+	}
 	if err := g.SetViewClickBinding(&gocui.ViewMouseBinding{ViewName: "help", Key: gocui.MouseLeft, Handler: func(point gocui.ViewMouseBindingOpts) error {
 		d.helpClick(point.Y)
 		return nil
@@ -68,6 +87,9 @@ func (d *dashboard) mouseClick(g *gocui.Gui, p pane, x, y int) {
 		}
 	}
 	d.setFocus(p)
+	if p == detailPane {
+		d.beginLogSelection(x, y)
+	}
 }
 
 func (d *dashboard) mouseWheel(p pane, delta int) {

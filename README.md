@@ -82,8 +82,14 @@ Use the arrow keys or mouse to select a command.
 | `Enter` | Open Logs / Details |
 | `/` | Search in Logs |
 | `G` | Follow the latest logs |
+| Drag, then `y` | Select log text and yank it to the clipboard |
 | `?` | Show all keybindings |
 | `q` | Quit without stopping commands |
+
+Dragging in Logs pauses live follow, not the running command. Press `Esc` to
+clear the selection or `G` to resume following. Yanking requires OSC 52 support
+in your terminal and multiplexer, if any. In many terminals, you can also hold
+`Shift` while dragging to use the terminal's own selection and copy shortcuts.
 
 Configuration changes take effect on the next start or restart. Commands may stop
 when you log out or reboot.

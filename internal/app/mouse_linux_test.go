@@ -3,6 +3,7 @@
 package app
 
 import (
+	"encoding/base64"
 	"fmt"
 	"os"
 	"testing"
@@ -92,6 +93,32 @@ tasks:
 	if success.Outcome == nil || success.Outcome.Kind != model.Success {
 		t.Fatal("border click changed the selected command", success)
 	}
+	keys(t, master, "q")
+	if err := waitClient(t, cmd); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDashboardMouseDragAndYankLogs(t *testing.T) {
+	t.Setenv("TERM", "xterm-256color")
+	f := newIntegration(t, `version: 1
+tasks:
+  sample: {command: "printf 'alpha beta\\n gamma delta\\n'"}
+`)
+	cmd, master := terminalClient(t, f.root)
+	out := watchTerminal(t, master)
+	eventuallyIntegration(t, func() bool { return out.contains("Tasks") })
+	keys(t, master, "3S")
+	eventuallyIntegration(t, func() bool { return out.contains("alpha beta") && out.contains("gamma delta") })
+	out.clear()
+	keys(t, master, "\x1b[<0;41;3M\x1b[<32;42;2M") // gamma's last cell back to beta's first
+	eventuallyIntegration(t, func() bool { return out.contains("PAUSED") && out.contains("y: yank") })
+	if out.contains("\x1b]52;") {
+		t.Fatal("drag copied without y")
+	}
+	keys(t, master, "\x1b[<32;43;2M\x1b[<0;43;2my") // move one more cell, then release and yank
+	want := "\x1b]52;c;" + base64.StdEncoding.EncodeToString([]byte("eta\n gamma")) + "\a"
+	eventuallyIntegration(t, func() bool { return out.contains(want) })
 	keys(t, master, "q")
 	if err := waitClient(t, cmd); err != nil {
 		t.Fatal(err)

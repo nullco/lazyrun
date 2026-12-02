@@ -104,6 +104,8 @@ type dashboard struct {
 	reloading                  bool
 	notice                     string
 	buffer                     logBuffer
+	logViewport                logViewport
+	logSelection               *logSelection
 	logAlias, logRun           string
 	logError                   string
 	unavailable                bool
@@ -331,6 +333,9 @@ drain:
 }
 
 func (d *dashboard) trimLogView(dropped int) {
+	if d.logViewport.trimEpoch != d.buffer.trimEpoch {
+		d.logSelection, d.logViewport = nil, logViewport{}
+	}
 	if !d.follow {
 		if dropped > d.top {
 			d.wrapTop = 0
@@ -418,6 +423,7 @@ func (d *dashboard) syncLogView() {
 		d.top, d.wrapTop, d.horizontal, d.detailTop = 0, 0, 0, 0
 	}
 	if !d.logPaneFocused() {
+		d.logSelection = nil
 		if d.searchBusy || d.searchEditing {
 			d.cancelSearch()
 			d.searchEditing = false
@@ -569,6 +575,7 @@ func (d *dashboard) bindings(g *gocui.Gui) error {
 		{'R', d.reloadConfig},
 		{'G', d.goFollow}, {gocui.KeyHome, d.goHome},
 		{'/', d.openSearch}, {'n', func() { d.nextMatch(1) }}, {'N', func() { d.nextMatch(-1) }},
+		{'y', d.yankLogs},
 		{gocui.KeyBackspace, func() {}}, {gocui.KeyBackspace2, func() {}},
 	}
 	for _, binding := range bindings {
@@ -583,7 +590,7 @@ func (d *dashboard) bindings(g *gocui.Gui) error {
 				d.searchKey(binding.key)
 				return nil
 			}
-			if binding.key == gocui.KeyEsc && d.clearFocusedSearch() {
+			if binding.key == gocui.KeyEsc && (d.dismissLogSelection() || d.clearFocusedSearch()) {
 				return nil
 			}
 			if d.help {

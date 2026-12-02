@@ -143,6 +143,7 @@ func textLines(text string) []logLine {
 }
 func (d *dashboard) layout(g *gocui.Gui) error {
 	configureTheme(g)
+	d.logViewport = logViewport{}
 	width, height := g.Size()
 	plan := responsiveGeometry(width, height, d.focus, d.owner)
 	wasSmall := d.small
@@ -367,15 +368,17 @@ func (d *dashboard) showLogs(v *gocui.View, item model.CommandState) {
 		putLines(v, textLines("(no displayable output)"), 0, 0)
 		return
 	}
+	firstRow := 0
 	if d.buffer.evicted {
 		fmt.Fprint(v, crop(coloredLabel("[older output discarded from dashboard buffer]", styleYellow), "", 0, v.InnerWidth()), "\n")
-		height--
+		firstRow++
 	}
-	d.logHeight = max(1, height)
-	for i, line := range d.visibleLogs() {
+	d.logHeight = max(1, height-firstRow)
+	d.logViewport = logViewport{rows: d.visibleLogs(), firstRow: firstRow, trimEpoch: d.buffer.trimEpoch}
+	for i, row := range d.logViewport.rows {
 		if i > 0 {
 			fmt.Fprint(v, "\n")
 		}
-		fmt.Fprint(v, line.text)
+		fmt.Fprint(v, d.logSelection.highlight(row))
 	}
 }

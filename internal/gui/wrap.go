@@ -94,7 +94,13 @@ func (w *wrappedLayout) rowAt(column int) int {
 	})
 	return row
 }
-func (w *wrappedLayout) visible(row, count int, query string) []logLine {
+
+type wrappedLogRow struct {
+	text         string
+	line, column int // logical line index and display column at the start of this row
+}
+
+func (w *wrappedLayout) visible(row, count int, query string) []wrappedLogRow {
 	// A little adjacent text lets a search spanning a soft wrap highlight both
 	// fragments. Never highlight across an actual application newline.
 	pad := 0
@@ -102,12 +108,15 @@ func (w *wrappedLayout) visible(row, count int, query string) []logLine {
 		pad = (len(query)+w.width-2)/(w.width-1) + 1
 	}
 	start, end := max(0, row-pad), min(w.rows, row+count+pad)
-	var lines []logLine
+	var lines []wrappedLogRow
 	w.scan(w.point(start), func(p wrapPoint, limit int) bool {
 		if p.row >= end {
 			return false
 		}
-		lines = append(lines, logLine{text: crop(w.text[p.start:limit], p.style.sequence(), 0, w.width)})
+		lines = append(lines, wrappedLogRow{
+			text:   crop(w.text[p.start:limit], p.style.sequence(), 0, w.width),
+			column: p.column,
+		})
 		return true
 	})
 	first, last := row-start, min(len(lines), row-start+count)
@@ -123,7 +132,7 @@ func (w *wrappedLayout) visible(row, count int, query string) []logLine {
 			left, right := offsets[i], offsets[i+1]
 			before := joined[max(0, left-len(query)):left]
 			after := joined[right:min(len(joined), right+len(query))]
-			lines[i] = highlightSearchContext(lines[i], query, before, after)
+			lines[i].text = highlightSearchContext(logLine{text: lines[i].text}, query, before, after).text
 		}
 	}
 	return lines[first:last]
@@ -203,7 +212,7 @@ func (d *dashboard) resizeLogs(width int) {
 		d.resizeAnchor = &wrapResizeAnchor{position: d.logPosition(), cursor: line.cursor, column: column, width: width}
 	}
 }
-func (d *dashboard) visibleLogs() []logLine {
+func (d *dashboard) visibleLogs() []wrappedLogRow {
 	bottom := d.logBottom()
 	if d.follow {
 		d.setLogPosition(bottom)
@@ -213,13 +222,17 @@ func (d *dashboard) visibleLogs() []logLine {
 			d.setLogPosition(bottom)
 		}
 	}
-	var lines []logLine
+	var lines []wrappedLogRow
 	for i := d.top; i < len(d.buffer.lines) && len(lines) < d.logHeight; i++ {
 		row := 0
 		if i == d.top {
 			row = d.wrapTop
 		}
-		lines = append(lines, d.buffer.lines[i].wrapped(d.logWidth).visible(row, d.logHeight-len(lines), d.searchQuery)...)
+		visible := d.buffer.lines[i].wrapped(d.logWidth).visible(row, d.logHeight-len(lines), d.searchQuery)
+		for j := range visible {
+			visible[j].line = i
+		}
+		lines = append(lines, visible...)
 	}
 	return lines
 }

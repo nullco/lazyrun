@@ -73,6 +73,9 @@ func (d *dashboard) footerHints(width int) string {
 			primary = primary[1:]
 		}
 	}
+	if d.logPaneFocused() && d.logSelection.active() {
+		primary = append([]string{"y: yank", "Esc: clear"}, primary...)
+	}
 	required := []string{"q: quit"}
 	if !d.help {
 		required = append(required, "?: help")

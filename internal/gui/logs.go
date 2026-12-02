@@ -25,6 +25,7 @@ type logBuffer struct {
 	filter     Sanitizer
 	style      style
 	evicted    bool
+	trimEpoch  uint64 // changes when logical line indices or columns are invalidated
 	timestamps bool
 	rawNext    uint64
 	rawChunk   uint64
@@ -127,6 +128,7 @@ func (b *logBuffer) trim() int {
 		}
 		b.lines = b.lines[:len(b.lines)-dropped]
 		b.evicted = true
+		b.trimEpoch++
 	}
 	if b.bytes > MaxBufferBytes {
 		line := &b.lines[0]
@@ -135,6 +137,7 @@ func (b *logBuffer) trim() int {
 		text := plain(line.text)
 		limit := MaxBufferBytes - len(line.prefix) - 1
 		if len(text) > limit {
+			b.trimEpoch++
 			start := len(text) - limit
 			for start < len(text) && !utf8.RuneStart(text[start]) {
 				start++
